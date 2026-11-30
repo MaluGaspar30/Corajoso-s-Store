@@ -2,6 +2,7 @@
 session_start();
 include "app/cons.php";
 require_once "app/DLL.php";
+require_once "enviar_email.php";
 
 extract($_POST);
 
@@ -20,6 +21,38 @@ $consulta = "SELECT * FROM vendas ORDER BY numero DESC LIMIT 1";
 $resultado = banco($server, $user, $password, $db, $consulta);
 $linha = $resultado->fetch_assoc();
 $id_venda = $linha['numero'] ?? 1;
+
+$email_cliente = trim($_SESSION['dados_usuario']['email'] ?? $_SESSION['usuario_email'] ?? '');
+$produto_texto = strip_tags($produto_nome ?? '');
+$valor_texto   = strip_tags($produto_valor ?? '');
+$pagto_texto   = strip_tags($forma_pagamento ?? '');
+
+if ($email_cliente !== '') {
+    $assunto = "Confirmação do pedido #$id_venda — Corajoso's Store";
+    $corpoHtml = "
+        <div style='font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e6e6e6; border-radius: 10px; overflow: hidden;'>
+            <div style='background: #b30000; color: #ffffff; padding: 18px 22px; text-align: center;'>
+                <div style='font-size: 13px; letter-spacing: 1px; text-transform: uppercase;'>Corajoso's Store</div>
+                <h2 style='margin: 6px 0 0 0; font-size: 22px; font-weight: bold;'>Pedido #$id_venda Confirmado!</h2>
+            </div>
+            <div style='padding: 22px; color: #222222; line-height: 1.5; font-size: 15px;'>
+                <p style='margin-top: 0;'>Olá, <strong>$usuario</strong>! Recebemos o seu pedido.</p>
+                <div style='background: #fafafa; border: 1px solid #ececec; border-radius: 8px; padding: 14px 16px; margin: 16px 0;'>
+                    <p style='margin: 0 0 8px 0;'><strong>Nº do Pedido:</strong> #$id_venda</p>
+                    <p style='margin: 0 0 8px 0;'><strong>Produto:</strong> $produto_texto</p>
+                    <p style='margin: 0 0 8px 0;'><strong>Forma de pagamento:</strong> $pagto_texto</p>
+                    <p style='margin: 0; color: #b30000; font-size: 16px;'><strong>Total:</strong> $valor_texto</p>
+                </div>
+                <p style='margin-bottom: 0;'>Agradecemos a preferência. Que Deus abençoe sua casa!</p>
+            </div>
+        </div>
+    ";
+
+    $enviou = enviarEmailLoja($email_cliente, $usuario, $assunto, $corpoHtml);
+    if (!$enviou) {
+        error_log("Falha ao enviar confirmação do pedido #$id_venda para: $email_cliente");
+    }
+}
 
 unset($_SESSION['carrinho']);
 unset($_SESSION['produto_selecionado']);
@@ -45,15 +78,17 @@ unset($_SESSION['produto_selecionado']);
         </nav>
     </div>
 </header>
-    <div class="container">
-        <div class="box-form" style="text-align: center;">
-            <h2 style="color: #28a745;">Pedido Realizado com Sucesso!</h2>
-            <p>Agradecemos a preferência. Que Deus abençoe sua casa!</p>
-            <p><strong>Nº do Pedido:</strong> <?= $id_venda ?></p>
-            <br>
-            <a href="index.php" class="btn btn-centro">Voltar às compras</a>
-        </div>
+<div class="container">
+    <div class="box-form" style="text-align: center;">
+        <h2 style="color: #28a745;">Pedido Realizado com Sucesso!</h2>
+        <p>Agradecemos a preferência. Que Deus abençoe sua casa!</p>
+        <p><strong>Nº do Pedido:</strong> <?= htmlspecialchars((string) $id_venda, ENT_QUOTES, 'UTF-8') ?></p>
+        <br>
+        <a href="comprovante.php?pedido=<?= urlencode((string) $id_venda) ?>" class="btn btn-centro">Enviar comprovante de pagamento</a>
+        <br><br>
+        <a href="index.php" class="btn btn-centro">Voltar às compras</a>
     </div>
+</div>
 <footer>
     <div class="footer-conteudo">
         <div class="footer-contato">
